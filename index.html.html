@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitPlan Marathon Pro - ランナー特化ジム＆トレーニング提案アプリ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            runner: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .step-fade {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .option-card input:checked + div {
+      border-color: #f97316;
+      background-color: #fff7ed;
+      box-shadow: 0 4px 12px -2px rgba(249, 115, 22, 0.16);
+    }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18);
+    }
+    .progress-fill {
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .task-checkbox:checked + div .task-title {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+    .task-checkbox:checked + div .task-meta {
+      color: #cbd5e1;
+    }
+    .timer-work {
+      background: linear-gradient(135deg, #ea580c 0%, #f97316 55%, #f59e0b 100%);
+      color: #ffffff;
+    }
+    .timer-rest {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+    }
+    .timer-idle {
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+    }
+    .timer-done {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #ffffff;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 cursor-pointer" id="logo-btn">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white shadow-sm shadow-orange-500/30">
+          <i class="fa-solid fa-person-running text-base"></i>
+        </div>
+        <div class="leading-tight">
+          <div class="font-black text-lg tracking-tight text-slate-900">Fit<span class="text-orange-600">Plan</span></div>
+          <div class="text-[10px] font-extrabold tracking-widest text-slate-500 uppercase">Marathon Pro</div>
+        </div>
+      </div>
+
+      <div id="header-actions" class="hidden flex items-center gap-2">
+        <button type="button" id="edit-profile-btn" class="text-xs sm:text-sm font-bold text-slate-700 hover:text-orange-600 bg-slate-100 hover:bg-orange-50 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+          <i class="fa-solid fa-sliders"></i>
+          <span>入力をやり直す</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Error Banner (Top of page for any runtime or validation errors) -->
+  <div id="global-error-banner" class="hidden bg-red-600 text-white border-b border-red-700 z-40">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-sm font-bold">
+      <div class="flex items-center gap-2.5">
+        <i class="fa-solid fa-triangle-exclamation text-amber-200"></i>
+        <span id="global-error-text">エラーが発生しました。</span>
+      </div>
+      <button type="button" id="dismiss-error-btn" class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1 rounded-lg transition">閉じる</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white text-sm font-semibold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 border border-slate-700">
+      <i class="fa-solid fa-circle-check text-orange-400"></i>
+      <span id="toast-msg">保存しました</span>
+    </div>
+  </div>
+
+  <!-- Custom Reset Modal (No native confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl step-fade">
+      <div class="w-12 h-12 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center text-xl mb-4">
+        <i class="fa-solid fa-rotate-left"></i>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900 mb-2">データを初期化しますか？</h3>
+      <p class="text-sm text-slate-500 mb-6">保存されているランナー情報やトレーニングのチェック記録をすべて消去して、最初の画面に戻ります。</p>
+      <div class="flex gap-3">
+        <button type="button" id="modal-cancel" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">キャンセル</button>
+        <button type="button" id="modal-confirm" class="flex-1 py-2.5 px-4 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-sm transition">リセット</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- ===================== WIZARD VIEW ===================== -->
+    <section id="wizard-view" class="max-w-2xl mx-auto">
+      <div class="text-center mb-7">
+        <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-orange-700 bg-orange-50 border border-orange-200 px-3 py-1 rounded-full mb-3">
+          <i class="fa-solid fa-trophy text-amber-500"></i> 優勝・自己ベスト更新のための専用設計
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">
+          マラソン1位を目指す<br class="sm:hidden">パーソナルジム計画
+        </h1>
+        <p class="text-sm text-slate-500">目標タイムと体データから、ペース・心拍ゾーン・インターバル走・体幹筋トレ・カーボ補給までを一括設計します。</p>
+      </div>
+
+      <!-- 4-Step Progress Indicator -->
+      <div class="mb-7">
+        <div class="grid grid-cols-4 text-[11px] sm:text-xs font-bold text-slate-400 mb-2 text-center">
+          <span id="step-label-1" class="text-orange-600">1. 基本情報</span>
+          <span id="step-label-2">2. レース目標</span>
+          <span id="step-label-3">3. 食生活・回復</span>
+          <span id="step-label-4">4. 確認・生成</span>
+        </div>
+        <div class="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-500 progress-fill rounded-full" style="width: 25%"></div>
+        </div>
+      </div>
+
+      <!-- Wizard Form Card -->
+      <form id="marathon-form" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-8" novalidate>
+
+        <!-- STEP 1: Basic Info -->
+        <div id="step-1" class="step-content step-fade space-y-5">
+          <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center">
+              <i class="fa-solid fa-user-ninja"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">ステップ1：基本情報</h2>
+              <p class="text-xs text-slate-500">代謝・最大心拍数・トレーニングゾーンを算出します</p>
+            </div>
+          </div>
+
+          <div>
+            <label for="user-name" class="block text-sm font-bold text-slate-700 mb-1.5">ランナー名（ニックネーム可）</label>
+            <input type="text" id="user-name" placeholder="例：ケンタ"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none transition">
+          </div>
+
+          <div>
+            <span class="block text-sm font-bold text-slate-700 mb-2">性別</span>
+            <div class="grid grid-cols-3 gap-3">
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="gender" value="male" class="sr-only" checked>
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <i class="fa-solid fa-mars text-slate-700 text-lg mb-0.5"></i>
+                  <div class="text-sm font-bold text-slate-800">男性</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="gender" value="female" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <i class="fa-solid fa-venus text-orange-500 text-lg mb-0.5"></i>
+                  <div class="text-sm font-bold text-slate-800">女性</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="gender" value="other" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <i class="fa-solid fa-genderless text-amber-500 text-lg mb-0.5"></i>
+                  <div class="text-sm font-bold text-slate-800">その他</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div>
+              <label for="user-age" class="block text-xs font-bold text-slate-700 mb-1">年齢</label>
+              <div class="relative">
+                <input type="number" id="user-age" min="12" max="90" value="25" placeholder="25"
+                  class="w-full px-3 py-2.5 pr-8 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">歳</span>
+              </div>
+            </div>
+            <div>
+              <label for="user-height" class="block text-xs font-bold text-slate-700 mb-1">身長</label>
+              <div class="relative">
+                <input type="number" id="user-height" min="120" max="230" step="0.1" value="172" placeholder="172"
+                  class="w-full px-3 py-2.5 pr-8 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold">
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">cm</span>
+              </div>
+            </div>
+            <div>
+              <label for="user-weight" class="block text-xs font-bold text-slate-700 mb-1">体重</label>
+              <div class="relative">
+                <input type="number" id="user-weight" min="30" max="150" step="0.1" value="60" placeholder="60"
+                  class="w-full px-3 py-2.5 pr-8 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold">
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">kg</span>
+              </div>
+            </div>
+            <div>
+              <label for="user-rhr" class="block text-xs font-bold text-slate-700 mb-1">安静時心拍 <span class="text-slate-400 font-normal">(任意)</span></label>
+              <div class="relative">
+                <input type="number" id="user-rhr" min="30" max="120" placeholder="55"
+                  class="w-full px-3 py-2.5 pr-9 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold">
+                <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">bpm</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="err-step-1" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-3.5 py-2.5 rounded-xl"></div>
+
+          <div class="pt-3 flex justify-end">
+            <button type="button" id="next-to-2" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition flex items-center justify-center gap-2 shadow-md">
+              <span>次へ（レース目標）</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: Race Goal -->
+        <div id="step-2" class="step-content hidden step-fade space-y-5">
+          <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-2xl bg-slate-900 text-orange-400 flex items-center justify-center">
+              <i class="fa-solid fa-flag-checkered"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">ステップ2：レース目標</h2>
+              <p class="text-xs text-slate-500">目標ペースと大会までのカウントダウンを算出します</p>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-sm font-bold text-slate-700 mb-2">出場予定の種目</span>
+            <div class="grid grid-cols-3 gap-3">
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="race-type" value="full" class="sr-only" checked>
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-black text-slate-900">フル</div>
+                  <div class="text-[11px] font-semibold text-slate-500">42.195 km</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="race-type" value="half" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-black text-slate-900">ハーフ</div>
+                  <div class="text-[11px] font-semibold text-slate-500">21.0975 km</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="race-type" value="10k" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-black text-slate-900">10km</div>
+                  <div class="text-[11px] font-semibold text-slate-500">10.0 km</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="race-date" class="block text-sm font-bold text-slate-700 mb-1.5">大会開催日</label>
+              <input type="date" id="race-date"
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold">
+            </div>
+            <div>
+              <label for="target-time-hms" class="block text-sm font-bold text-slate-700 mb-1.5">目標タイム（HH:MM:SS）</label>
+              <input type="text" id="target-time-hms" value="02:50:00" placeholder="02:50:00"
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold tabular-nums">
+              <p class="text-[11px] text-slate-400 mt-1">例：フル 02:50:00 / ハーフ 01:18:00 / 10km 00:35:00</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="monthly-km" class="block text-sm font-bold text-slate-700 mb-1.5">現在の月間走行距離目安</label>
+              <div class="relative">
+                <input type="number" id="monthly-km" min="0" max="1000" value="180" placeholder="180"
+                  class="w-full px-4 py-3 pr-14 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold">
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">km/月</span>
+              </div>
+            </div>
+            <div>
+              <label for="weekly-freq" class="block text-sm font-bold text-slate-700 mb-1.5">週のトレーニング回数</label>
+              <select id="weekly-freq" class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold text-slate-800">
+                <option value="3">週3回（ポイント練習＋基礎）</option>
+                <option value="4" selected>週4回（バランス重視）</option>
+                <option value="5">週5回（競技志向・高負荷）</option>
+                <option value="6">週6回（優勝狙い・本格派）</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="err-step-2" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-3.5 py-2.5 rounded-xl"></div>
+
+          <div class="pt-3 flex flex-col-reverse sm:flex-row justify-between gap-3">
+            <button type="button" id="back-to-1" class="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>戻る</span>
+            </button>
+            <button type="button" id="next-to-3" class="px-8 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition flex items-center justify-center gap-2 shadow-md">
+              <span>次へ（食生活・回復）</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: Diet & Recovery -->
+        <div id="step-3" class="step-content hidden step-fade space-y-5">
+          <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">ステップ3：食生活・リカバリー</h2>
+              <p class="text-xs text-slate-500">エネルギー切れを防ぎ、回復力を最大化するアドバイスを作成します</p>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-sm font-bold text-slate-700 mb-2">炭水化物（エネルギー）摂取バランス</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="carb" value="high" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-bold text-slate-800">しっかり摂る</div>
+                  <div class="text-[11px] text-slate-500">毎食お米・麺を意識</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="carb" value="normal" class="sr-only" checked>
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-bold text-slate-800">普通</div>
+                  <div class="text-[11px] text-slate-500">一般的な量</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="carb" value="low" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-bold text-slate-800">控えめ・制限中</div>
+                  <div class="text-[11px] text-slate-500">糖質を気にしている</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-sm font-bold text-slate-700 mb-2">タンパク質の意識</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="protein" value="high" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-bold text-slate-800">高い（プロテイン有）</div>
+                  <div class="text-[11px] text-slate-500">練習後に必ず補給</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="protein" value="medium" class="sr-only" checked>
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-bold text-slate-800">普通</div>
+                  <div class="text-[11px] text-slate-500">肉・魚・卵を適度に</div>
+                </div>
+              </label>
+              <label class="option-card cursor-pointer">
+                <input type="radio" name="protein" value="low" class="sr-only">
+                <div class="border-2 border-slate-200 rounded-2xl p-3 text-center transition">
+                  <div class="text-sm font-bold text-slate-800">低め</div>
+                  <div class="text-[11px] text-slate-500">不足しているかも</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="hydration" class="block text-sm font-bold text-slate-700 mb-1.5">水分・電解質補給の意識</label>
+              <select id="hydration" class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold text-slate-800">
+                <option value="high">こまめに補給（スポドリ/塩分含む）</option>
+                <option value="normal" selected>水やお茶を中心に適度に補給</option>
+                <option value="low">練習中・普段とも少なめ</option>
+              </select>
+            </div>
+            <div>
+              <label for="sleep-hours" class="block text-sm font-bold text-slate-700 mb-1.5">普段の睡眠時間</label>
+              <select id="sleep-hours" class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-sm font-bold text-slate-800">
+                <option value="short">5時間未満（睡眠不足気味）</option>
+                <option value="medium" selected>6〜7時間</option>
+                <option value="long">7.5時間以上（しっかり確保）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-3 flex flex-col-reverse sm:flex-row justify-between gap-3">
+            <button type="button" id="back-to-2" class="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>戻る</span>
+            </button>
+            <button type="button" id="next-to-4" class="px-8 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition flex items-center justify-center gap-2 shadow-md">
+              <span>入力内容の確認へ</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 4: Confirmation -->
+        <div id="step-4" class="step-content hidden step-fade space-y-6">
+          <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center">
+              <i class="fa-solid fa-clipboard-check"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">ステップ4：入力内容の確認</h2>
+              <p class="text-xs text-slate-500">問題なければ「優勝プランを作成する」を押してください</p>
+            </div>
+          </div>
+
+          <div id="confirm-summary" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm"></div>
+
+          <div class="pt-3 flex flex-col-reverse sm:flex-row justify-between gap-3">
+            <button type="button" id="back-to-3" class="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>修正する</span>
+            </button>
+            <button
+              type="submit"
+              id="create-plan-btn"
+              onclick="window.__fitplanFallbackCreate && window.__fitplanFallbackCreate(event)"
+              class="px-8 py-4 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 hover:from-orange-700 hover:to-amber-600 text-white font-black shadow-lg shadow-orange-500/30 transition flex items-center justify-center gap-2 text-base cursor-pointer">
+              <i class="fa-solid fa-trophy"></i>
+              <span>優勝プランを作成する</span>
+            </button>
+          </div>
+        </div>
+
+      </form>
+    </section>
+
+    <!-- ===================== RESULT DASHBOARD VIEW ===================== -->
+    <section id="result-view" class="hidden space-y-6 step-fade">
+
+      <!-- Hero Banner with Countdown -->
+      <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-orange-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+        <div class="absolute right-0 top-0 -mt-10 -mr-10 w-56 h-56 rounded-full bg-orange-500/20 blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div>
+            <div class="inline-flex items-center gap-1.5 text-xs font-extrabold text-orange-300 bg-orange-500/20 border border-orange-400/30 px-3 py-1 rounded-full mb-2.5">
+              <i class="fa-solid fa-trophy text-amber-400"></i>
+              <span id="res-race-label">フルマラソン（42.195km）優勝プラン</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">
+              <span id="res-name">ランナー</span>選手のロードマップ
+            </h1>
+            <p class="text-sm text-slate-300 mt-1" id="res-target-summary">目標タイム 02:50:00 ｜ 週4回トレーニング設計</p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-5 py-3 text-center min-w-[130px]">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-orange-300">レース本番まで</div>
+              <div id="res-countdown" class="text-2xl sm:text-3xl font-black text-white mt-0.5">あと 90 日</div>
+            </div>
+            <button type="button" id="reset-data-btn" class="h-12 w-12 rounded-2xl bg-white/10 hover:bg-red-500/80 text-white transition flex items-center justify-center" title="データをリセット">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auto-Calculated Metrics Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-orange-200 shadow-sm">
+          <div class="text-xs font-bold text-orange-600 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-stopwatch"></i> 目標1km平均ペース
+          </div>
+          <div id="res-pace" class="text-2xl sm:text-3xl font-black text-slate-900">4:02 <span class="text-xs font-bold text-slate-500">/km</span></div>
+          <div class="text-xs font-semibold text-slate-500 mt-1">平均時速 <span id="res-speed" class="text-slate-800 font-bold">14.9 km/h</span></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-fire text-amber-500"></i> 推奨1日摂取カロリー
+          </div>
+          <div id="res-cal" class="text-2xl sm:text-3xl font-black text-slate-900">2,450 <span class="text-xs font-bold text-slate-500">kcal</span></div>
+          <div class="text-xs font-semibold text-slate-500 mt-1">基礎代謝 <span id="res-bmr" class="text-slate-800 font-bold">1,580 kcal</span></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-bowl-rice text-orange-500"></i> 栄養ターゲット目安
+          </div>
+          <div class="text-lg sm:text-xl font-black text-slate-900 mt-0.5">
+            糖質 <span id="res-carb-g" class="text-orange-600">360g</span>
+          </div>
+          <div class="text-xs font-semibold text-slate-500 mt-1.5">
+            タンパク質 <span id="res-protein-g" class="text-slate-800 font-bold">96g</span> / 日
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-heart-pulse text-red-500"></i> 推定最大心拍数
+          </div>
+          <div id="res-max-hr" class="text-2xl sm:text-3xl font-black text-slate-900">195 <span class="text-xs font-bold text-slate-500">bpm</span></div>
+          <div class="text-xs font-semibold text-slate-500 mt-1" id="res-hr-method">年齢推定（220-年齢）</div>
+        </div>
+      </div>
+
+      <!-- Heart Rate Zones Bar -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm">
+        <h2 class="text-sm font-black text-slate-900 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-wave-square text-orange-500"></i>
+          あなたのトレーニング心拍ゾーン目安
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-extrabold text-sky-700">ゾーン2：有酸素ベース</span>
+              <span class="text-[10px] font-bold bg-sky-200/70 text-sky-800 px-2 py-0.5 rounded-full">持久力</span>
+            </div>
+            <div id="hr-zone-2" class="text-lg font-black text-slate-900">117〜137 bpm</div>
+            <p class="text-[11px] text-slate-600 mt-0.5">長い距離を楽に走る基礎・バイク有酸素向け</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-extrabold text-amber-700">ゾーン4：閾値（LT）</span>
+              <span class="text-[10px] font-bold bg-amber-200/70 text-amber-900 px-2 py-0.5 rounded-full">レース速度</span>
+            </div>
+            <div id="hr-zone-4" class="text-lg font-black text-slate-900">156〜175 bpm</div>
+            <p class="text-[11px] text-slate-600 mt-0.5">テンポ走で「キツいけど保てる」速度を引き上げ</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-orange-50 border border-orange-200">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-extrabold text-orange-700">ゾーン5：VO2max</span>
+              <span class="text-[10px] font-bold bg-orange-200/80 text-orange-900 px-2 py-0.5 rounded-full">最大酸素摂取</span>
+            </div>
+            <div id="hr-zone-5" class="text-lg font-black text-slate-900">176〜195 bpm</div>
+            <p class="text-[11px] text-slate-600 mt-0.5">インターバル走で心肺の天井を突破する負荷</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar">
+        <button type="button" class="tab-btn active whitespace-nowrap px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 transition flex items-center gap-2" data-tab="tab-cardio">
+          <i class="fa-solid fa-bicycle"></i> 有酸素・バイク
+        </button>
+        <button type="button" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 transition flex items-center gap-2" data-tab="tab-timer">
+          <i class="fa-solid fa-stopwatch-20"></i> インターバルタイマー
+        </button>
+        <button type="button" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 transition flex items-center gap-2" data-tab="tab-strength">
+          <i class="fa-solid fa-dumbbell"></i> 筋トレ＆体幹
+        </button>
+        <button type="button" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 transition flex items-center gap-2" data-tab="tab-diet">
+          <i class="fa-solid fa-bowl-food"></i> カーボ＆食生活
+        </button>
+        <button type="button" class="tab-btn whitespace-nowrap px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 transition flex items-center gap-2" data-tab="tab-schedule">
+          <i class="fa-solid fa-list-check"></i> 週間＆チェック
+        </button>
+      </div>
+
+      <!-- TAB 1: Cardio / Bike & Treadmill -->
+      <div id="tab-cardio" class="tab-panel space-y-4 step-fade">
+        <div id="cardio-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- TAB 2: Built-in Interval Timer -->
+      <div id="tab-timer" class="tab-panel hidden step-fade">
+        <div class="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200 shadow-sm max-w-2xl mx-auto">
+          <div class="text-center mb-6">
+            <h2 class="text-xl font-black text-slate-900">内蔵インターバルタイマー</h2>
+            <p class="text-xs text-slate-500 mt-1">疾走（高負荷）とレスト（回復）を音と画面カラーでお知らせします</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 mb-6">
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+              <label for="tm-work" class="block text-[11px] font-bold text-orange-600 mb-1">疾走 / 高負荷(秒)</label>
+              <input type="number" id="tm-work" min="5" max="1200" value="60" class="w-full text-center font-black text-lg bg-white border border-slate-200 rounded-xl py-1.5 outline-none focus:border-orange-500">
+            </div>
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+              <label for="tm-rest" class="block text-[11px] font-bold text-blue-700 mb-1">レスト / 回復(秒)</label>
+              <input type="number" id="tm-rest" min="5" max="600" value="30" class="w-full text-center font-black text-lg bg-white border border-slate-200 rounded-xl py-1.5 outline-none focus:border-blue-500">
+            </div>
+            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+              <label for="tm-sets" class="block text-[11px] font-bold text-slate-600 mb-1">セット数</label>
+              <input type="number" id="tm-sets" min="1" max="30" value="8" class="w-full text-center font-black text-lg bg-white border border-slate-200 rounded-xl py-1.5 outline-none focus:border-slate-500">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-2 mb-6">
+            <button type="button" class="preset-btn text-xs font-bold bg-slate-100 hover:bg-orange-100 hover:text-orange-700 px-3 py-1.5 rounded-full transition" data-work="30" data-rest="30" data-sets="10">30/30 ×10</button>
+            <button type="button" class="preset-btn text-xs font-bold bg-slate-100 hover:bg-orange-100 hover:text-orange-700 px-3 py-1.5 rounded-full transition" data-work="20" data-rest="10" data-sets="8">タバタ式 20/10 ×8</button>
+            <button type="button" class="preset-btn text-xs font-bold bg-slate-100 hover:bg-orange-100 hover:text-orange-700 px-3 py-1.5 rounded-full transition" data-work="180" data-rest="90" data-sets="5">LTインターバル 3分/90秒 ×5</button>
+          </div>
+
+          <div id="timer-display-box" class="timer-idle rounded-3xl p-8 text-center transition-all duration-300 shadow-inner mb-6">
+            <div id="timer-phase-label" class="text-sm font-black uppercase tracking-widest mb-1">準備完了</div>
+            <div id="timer-clock" class="text-6xl sm:text-7xl font-black tracking-tight tabular-nums my-2">01:00</div>
+            <div id="timer-set-label" class="text-sm font-bold opacity-90">セット 1 / 8</div>
+          </div>
+
+          <div class="flex items-center justify-center gap-3">
+            <button type="button" id="tm-start-btn" class="flex-1 max-w-[180px] py-3.5 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-black shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-play"></i>
+              <span>スタート</span>
+            </button>
+            <button type="button" id="tm-pause-btn" class="hidden flex-1 max-w-[180px] py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-pause"></i>
+              <span>一時停止</span>
+            </button>
+            <button type="button" id="tm-reset-btn" class="px-5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-rotate-right"></i>
+              <span>リセット</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-center text-slate-400 mt-4">※切り替え時にビープ音が鳴ります（端末のマナーモードを解除してください）</p>
+        </div>
+      </div>
+
+      <!-- TAB 3: Strength & Core -->
+      <div id="tab-strength" class="tab-panel hidden step-fade">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 rounded-2xl bg-slate-900 text-orange-400 flex items-center justify-center">
+              <i class="fa-solid fa-dumbbell"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">ランナー特化・筋トレ＆体幹メニュー</h2>
+              <p class="text-xs text-slate-500">推進力（お尻・ハム・ふくらはぎ）と、後半でも崩れない体幹を強化します</p>
+            </div>
+          </div>
+          <div id="strength-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: Carbo Loading & Diet -->
+      <div id="tab-diet" class="tab-panel hidden step-fade">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center">
+              <i class="fa-solid fa-bowl-food"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">カーボローディング＆食生活アドバイス</h2>
+              <p class="text-xs text-slate-500">入力された食習慣とレース残り日数に合わせて最適化しています</p>
+            </div>
+          </div>
+          <div id="diet-advice-list" class="space-y-3.5"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: Weekly Schedule & Today's Checklist -->
+      <div id="tab-schedule" class="tab-panel hidden space-y-5 step-fade">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-list-check text-orange-500"></i>
+                今日のトレーニング・チェックリスト
+              </h2>
+              <p class="text-xs text-slate-500">完了したらチェックを入れてモチベーションを高めましょう</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="checklist-progress-text" class="text-xs font-extrabold text-orange-700 bg-orange-50 px-3 py-1 rounded-full">0 / 0 完了</span>
+              <button type="button" id="clear-checks-btn" class="text-xs font-bold text-slate-400 hover:text-slate-600 transition">全解除</button>
+            </div>
+          </div>
+          <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden mb-4">
+            <div id="checklist-progress-bar" class="h-full bg-gradient-to-r from-orange-500 to-amber-500 progress-fill rounded-full" style="width: 0%"></div>
+          </div>
+          <div id="today-checklist" class="space-y-2.5"></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+          <h2 class="text-lg font-bold text-slate-900 mb-1 flex items-center gap-2">
+            <i class="fa-solid fa-calendar-week text-slate-700"></i>
+            1週間のトレーニングスケジュール目安
+          </h2>
+          <p class="text-xs text-slate-500 mb-4">ポイント練習の翌日は「回復ジョグ・バイク・休養」で超回復を促します</p>
+          <div id="weekly-schedule" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5"></div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-12">
+    <div class="max-w-5xl mx-auto px-4 py-6 text-center text-xs text-slate-400">
+      <p>FitPlan Marathon Pro — 数値やメニューは一般的な目安です。痛みや強い疲労がある場合は無理をせず休養を優先してください。</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'fitplan_marathon_pro_v2';
+      const CHECKS_KEY = 'fitplan_marathon_checks_v2';
+
+      const RACE_DISTANCES = {
+        full: { label: 'フルマラソン', km: 42.195, defaultTime: '02:50:00' },
+        half: { label: 'ハーフマラソン', km: 21.0975, defaultTime: '01:18:00' },
+        '10k': { label: '10kmロードレース', km: 10.0, defaultTime: '00:35:00' }
+      };
+
+      let userData = null;
+      let currentStep = 1;
+      let isInitialized = false;
+
+      // Safe localStorage helpers
+      function safeStorageGet(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function safeStorageSet(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function safeStorageRemove(key) {
+        try {
+          window.localStorage.removeItem(key);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function showGlobalError(message) {
+        try {
+          const banner = document.getElementById('global-error-banner');
+          const text = document.getElementById('global-error-text');
+          if (text) text.textContent = message || '予期しないエラーが発生しました。';
+          if (banner) banner.classList.remove('hidden');
+        } catch (e) {
+          // Ignore UI error fallback failure
+        }
+      }
+
+      function hideGlobalError() {
+        try {
+          const banner = document.getElementById('global-error-banner');
+          if (banner) banner.classList.add('hidden');
+        } catch (e) {
+          // Ignore
+        }
+      }
+
+      function showToast(msg) {
+        try {
+          const toast = document.getElementById('toast');
+          const toastMsg = document.getElementById('toast-msg');
+          if (!toast || !toastMsg) return;
+          toastMsg.textContent = msg;
+          toast.classList.remove('translate-y-20', 'opacity-0');
+          toast.classList.add('translate-y-0', 'opacity-100');
+          clearTimeout(showToast._timer);
+          showToast._timer = setTimeout(() => {
+            toast.classList.remove('translate-y-0', 'opacity-100');
+            toast.classList.add('translate-y-20', 'opacity-0');
+          }, 2600);
+        } catch (e) {
+          // Ignore
+        }
+      }
+
+      function getDefaultRaceDate() {
+        const d = new Date();
+        d.setDate(d.getDate() + 90);
+        return d.toISOString().split('T')[0];
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function toSafeNumber(val, fallback) {
+        const n = Number(val);
+        return Number.isFinite(n) ? n : fallback;
+      }
+
+      // Parse HH:MM:SS (or MM:SS) into total seconds with safe fallback
+      function parseTargetTimeHMS(raw, raceType) {
+        const raceMeta = RACE_DISTANCES[raceType] || RACE_DISTANCES.full;
+        const cleaned = String(raw || '').trim();
+        const parts = cleaned.split(':').map((p) => Number(p));
+
+        if (parts.length === 3 && parts.every((n) => Number.isFinite(n) && n >= 0)) {
+          const totalSec = Math.round(parts[0] * 3600 + parts[1] * 60 + parts[2]);
+          if (totalSec > 0) {
+            return { totalSec, formatted: formatHMS(totalSec) };
+          }
+        } else if (parts.length === 2 && parts.every((n) => Number.isFinite(n) && n >= 0)) {
+          const totalSec = Math.round(parts[0] * 60 + parts[1]);
+          if (totalSec > 0) {
+            return { totalSec, formatted: formatHMS(totalSec) };
+          }
+        }
+
+        const fallbackParts = raceMeta.defaultTime.split(':').map(Number);
+        const fallbackSec = fallbackParts[0] * 3600 + fallbackParts[1] * 60 + fallbackParts[2];
+        return { totalSec: fallbackSec, formatted: raceMeta.defaultTime };
+      }
+
+      function formatHMS(totalSec) {
+        const safeSec = Math.max(0, Math.round(toSafeNumber(totalSec, 0)));
+        const h = Math.floor(safeSec / 3600);
+        const m = Math.floor((safeSec % 3600) / 60);
+        const s = safeSec % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function formatPace(secPerKm) {
+        const safe = Math.max(120, Math.min(900, Math.round(toSafeNumber(secPerKm, 242))));
+        const m = Math.floor(safe / 60);
+        const s = safe % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function setStep(step) {
+        try {
+          currentStep = Math.max(1, Math.min(4, step));
+          for (let i = 1; i <= 4; i++) {
+            const el = document.getElementById(`step-${i}`);
+            const label = document.getElementById(`step-label-${i}`);
+            if (el) el.classList.toggle('hidden', i !== currentStep);
+            if (label) {
+              label.classList.toggle('text-orange-600', i === currentStep);
+              label.classList.toggle('font-black', i === currentStep);
+            }
+          }
+          const bar = document.getElementById('progress-bar');
+          if (bar) bar.style.width = `${currentStep * 25}%`;
+
+          if (currentStep === 4) {
+            renderConfirmSummary();
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) {
+          showGlobalError('ステップ切り替え中にエラーが発生しました。');
+        }
+      }
+
+      function collectFormData() {
+        const nameRaw = (document.getElementById('user-name')?.value || '').trim();
+        const genderEl = document.querySelector('input[name="gender"]:checked');
+        const raceEl = document.querySelector('input[name="race-type"]:checked');
+        const carbEl = document.querySelector('input[name="carb"]:checked');
+        const proteinEl = document.querySelector('input[name="protein"]:checked');
+
+        const age = Math.min(95, Math.max(10, toSafeNumber(document.getElementById('user-age')?.value, 25)));
+        const height = Math.min(230, Math.max(110, toSafeNumber(document.getElementById('user-height')?.value, 172)));
+        const weight = Math.min(180, Math.max(30, toSafeNumber(document.getElementById('user-weight')?.value, 60)));
+
+        const rhrRaw = (document.getElementById('user-rhr')?.value || '').trim();
+        let rhr = null;
+        if (rhrRaw !== '') {
+          const parsedRhr = Number(rhrRaw);
+          if (Number.isFinite(parsedRhr) && parsedRhr >= 30 && parsedRhr <= 120) {
+            rhr = parsedRhr;
+          }
+        }
+
+        const raceType = raceEl ? raceEl.value : 'full';
+        const raceDateRaw = (document.getElementById('race-date')?.value || '').trim();
+        const raceDate = raceDateRaw || getDefaultRaceDate();
+        const targetTimeRaw = (document.getElementById('target-time-hms')?.value || '').trim();
+        const parsedTime = parseTargetTimeHMS(targetTimeRaw, raceType);
+
+        const monthlyKm = Math.min(1200, Math.max(0, toSafeNumber(document.getElementById('monthly-km')?.value, 180)));
+        const weeklyFreq = Math.min(7, Math.max(1, toSafeNumber(document.getElementById('weekly-freq')?.value, 4)));
+
+        return {
+          name: nameRaw || 'ゲストランナー',
+          gender: genderEl ? genderEl.value : 'male',
+          age,
+          height,
+          weight,
+          rhr,
+          raceType,
+          raceDate,
+          targetTimeHMS: parsedTime.formatted,
+          targetTimeSec: parsedTime.totalSec,
+          monthlyKm,
+          weeklyFreq,
+          carb: carbEl ? carbEl.value : 'normal',
+          protein: proteinEl ? proteinEl.value : 'medium',
+          hydration: document.getElementById('hydration')?.value || 'normal',
+          sleepHours: document.getElementById('sleep-hours')?.value || 'medium'
+        };
+      }
+
+      function renderConfirmSummary() {
+        try {
+          const data = collectFormData();
+          const raceMeta = RACE_DISTANCES[data.raceType] || RACE_DISTANCES.full;
+          const genderMap = { male: '男性', female: '女性', other: 'その他' };
+          const carbMap = { high: 'しっかり摂る', normal: '普通', low: '控えめ・制限中' };
+          const proteinMap = { high: '高い', medium: '普通', low: '低め' };
+          const sleepMap = { short: '5時間未満', medium: '6〜7時間', long: '7.5時間以上' };
+
+          const items = [
+            { label: 'ランナー名', value: `${data.name}（${genderMap[data.gender] || '男性'} / ${data.age}歳）` },
+            { label: '体格・心拍', value: `${data.height}cm / ${data.weight}kg${data.rhr ? ` / 安静時 ${data.rhr}bpm` : ''}` },
+            { label: '出場種目・大会日', value: `${raceMeta.label}（${data.raceDate}）` },
+            { label: '目標タイム', value: `${data.targetTimeHMS}（週${data.weeklyFreq}回 / 月${data.monthlyKm}km）` },
+            { label: '糖質・タンパク質', value: `糖質：${carbMap[data.carb]} / 蛋白：${proteinMap[data.protein]}` },
+            { label: '睡眠時間', value: sleepMap[data.sleepHours] || '6〜7時間' }
+          ];
+
+          const container = document.getElementById('confirm-summary');
+          if (!container) return;
+          container.innerHTML = items.map((item) => `
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="text-[11px] font-bold text-slate-400 mb-0.5">${escapeHtml(item.label)}</div>
+              <div class="font-bold text-slate-800">${escapeHtml(item.value)}</div>
+            </div>
+          `).join('');
+        } catch (e) {
+          showGlobalError('確認画面の表示中にエラーが発生しました。');
+        }
+      }
+
+      function computeMetrics(data) {
+        const raceMeta = RACE_DISTANCES[data.raceType] || RACE_DISTANCES.full;
+        const distKm = raceMeta.km;
+        const totalSec = Math.max(600, toSafeNumber(data.targetTimeSec, 10200));
+
+        const paceSecPerKm = totalSec / distKm;
+        const speedKmh = distKm / (totalSec / 3600);
+
+        // Mifflin-St Jeor BMR
+        const genderOffset = data.gender === 'male' ? 5 : data.gender === 'female' ? -161 : -78;
+        const bmr = Math.round(10 * data.weight + 6.25 * data.height - 5 * data.age + genderOffset);
+
+        // Activity factor based on weekly training frequency
+        const activityFactor = 1.35 + (data.weeklyFreq - 3) * 0.1;
+        let recommendedCalories = Math.round(bmr * activityFactor);
+        if (data.carb === 'high') recommendedCalories = Math.round(recommendedCalories * 1.07);
+        if (data.carb === 'low') recommendedCalories = Math.round(recommendedCalories * 0.93);
+
+        // Carbs & Protein targets (g/day)
+        const carbMultiplier = data.carb === 'high' ? 6.5 : data.carb === 'low' ? 3.5 : 5.2;
+        const proteinMultiplier = data.protein === 'high' ? 1.9 : data.protein === 'low' ? 1.3 : 1.6;
+        const targetCarbG = Math.round(data.weight * carbMultiplier);
+        const targetProteinG = Math.round(data.weight * proteinMultiplier);
+
+        // Heart Rate Zones: Karvonen if resting HR provided, otherwise % of Max HR
+        const maxHr = Math.max(130, Math.min(220, 220 - data.age));
+        let z2, z4, z5, hrMethod;
+        if (data.rhr !== null && data.rhr < maxHr - 20) {
+          const hrr = maxHr - data.rhr;
+          const karv = (pct) => Math.round(data.rhr + hrr * pct);
+          z2 = `${karv(0.60)}〜${karv(0.70)} bpm`;
+          z4 = `${karv(0.80)}〜${karv(0.90)} bpm`;
+          z5 = `${karv(0.90)}〜${maxHr} bpm`;
+          hrMethod = `カルボーネン法（安静時 ${data.rhr}bpm）`;
+        } else {
+          const pct = (p) => Math.round(maxHr * p);
+          z2 = `${pct(0.60)}〜${pct(0.70)} bpm`;
+          z4 = `${pct(0.80)}〜${pct(0.90)} bpm`;
+          z5 = `${pct(0.90)}〜${maxHr} bpm`;
+          hrMethod = '最大心拍数ベース（220-年齢）';
+        }
+
+        // Countdown days
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const raceDateObj = new Date(`${data.raceDate}T00:00:00`);
+        let daysLeft = 90;
+        if (!Number.isNaN(raceDateObj.getTime())) {
+          daysLeft = Math.ceil((raceDateObj.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        }
+
+        return {
+          raceMeta,
+          paceSecPerKm,
+          speedKmh,
+          bmr,
+          recommendedCalories,
+          targetCarbG,
+          targetProteinG,
+          maxHr,
+          z2,
+          z4,
+          z5,
+          hrMethod,
+          daysLeft
+        };
+      }
+
+      function renderDashboard(data) {
+        const m = computeMetrics(data);
+
+        document.getElementById('res-race-label').textContent = `${m.raceMeta.label}（${m.raceMeta.km}km）優勝プラン`;
+        document.getElementById('res-name').textContent = data.name;
+        document.getElementById('res-target-summary').textContent = `目標タイム ${data.targetTimeHMS} ｜ 週${data.weeklyFreq}回トレーニング設計`;
+
+        const countdownEl = document.getElementById('res-countdown');
+        if (m.daysLeft > 0) {
+          countdownEl.textContent = `あと ${m.daysLeft} 日`;
+        } else if (m.daysLeft === 0) {
+          countdownEl.textContent = '本日決戦！';
+        } else {
+          countdownEl.textContent = `レース後 ${Math.abs(m.daysLeft)} 日`;
+        }
+
+        document.getElementById('res-pace').innerHTML = `${formatPace(m.paceSecPerKm)} <span class="text-xs font-bold text-slate-500">/km</span>`;
+        document.getElementById('res-speed').textContent = `${m.speedKmh.toFixed(1)} km/h`;
+        document.getElementById('res-cal').innerHTML = `${m.recommendedCalories.toLocaleString()} <span class="text-xs font-bold text-slate-500">kcal</span>`;
+        document.getElementById('res-bmr').textContent = `${m.bmr.toLocaleString()} kcal`;
+        document.getElementById('res-carb-g').textContent = `${m.targetCarbG}g`;
+        document.getElementById('res-protein-g').textContent = `${m.targetProteinG}g`;
+        document.getElementById('res-max-hr').innerHTML = `${m.maxHr} <span class="text-xs font-bold text-slate-500">bpm</span>`;
+        document.getElementById('res-hr-method').textContent = m.hrMethod;
+
+        document.getElementById('hr-zone-2').textContent = m.z2;
+        document.getElementById('hr-zone-4').textContent = m.z4;
+        document.getElementById('hr-zone-5').textContent = m.z5;
+
+        renderCardioTab(data, m);
+        renderStrengthTab(data);
+        renderDietTab(data, m);
+        renderScheduleTab(data, m);
+
+        // Switch views
+        document.getElementById('wizard-view').classList.add('hidden');
+        document.getElementById('result-view').classList.remove('hidden');
+        document.getElementById('header-actions').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderCardioTab(data, m) {
+        const intervalPace = formatPace(m.paceSecPerKm * 0.90);
+        const tempoPace = formatPace(m.paceSecPerKm * 1.03);
+        const bikeMinutes = data.weeklyFreq >= 5 ? 50 : 40;
+
+        const cards = [
+          {
+            badge: 'VO2max強化',
+            badgeClass: 'bg-orange-100 text-orange-700',
+            icon: 'fa-bolt',
+            title: 'インターバル走',
+            subtitle: '疾走とレストの反復',
+            metrics: [
+              { k: '目安ペース', v: `${intervalPace} /km` },
+              { k: '心拍ゾーン', v: m.z5 },
+              { k: '構成例', v: '1000m×5〜6本（繋ぎ200m）' }
+            ],
+            note: 'スタート直後から飛ばしすぎず、全本数を同じフォームで揃えることが優勝への近道です。'
+          },
+          {
+            badge: '乳酸性作業閾値',
+            badgeClass: 'bg-amber-100 text-amber-800',
+            icon: 'fa-gauge-high',
+            title: 'テンポ走（閾値走）',
+            subtitle: 'レース持久力の底上げ',
+            metrics: [
+              { k: '目安ペース', v: `${tempoPace} /km` },
+              { k: '心拍ゾーン', v: m.z4 },
+              { k: '構成例', v: '20〜35分 一定ペース維持' }
+            ],
+            note: '「少しキツいが呼吸が乱れきらない」ラインを保ち、後半の失速を防ぎます。'
+          },
+          {
+            badge: '低衝撃バイク',
+            badgeClass: 'bg-sky-100 text-sky-700',
+            icon: 'fa-bicycle',
+            title: 'エアロバイク（クロストレーニング）',
+            subtitle: '関節負担ゼロで心肺強化',
+            metrics: [
+              { k: '目安時間', v: `${bikeMinutes}分 / 回` },
+              { k: '心拍ゾーン', v: m.z2 },
+              { k: 'ケイデンス', v: '85〜95 rpm（中負荷）' }
+            ],
+            note: '疲労抜きや故障予防に最適。後半10分は負荷を上げてフィニッシュ力を磨きます。'
+          }
+        ];
+
+        const container = document.getElementById('cardio-cards');
+        container.innerHTML = cards.map((c) => `
+          <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full ${c.badgeClass}">${escapeHtml(c.badge)}</span>
+                <i class="fa-solid ${c.icon} text-slate-400"></i>
+              </div>
+              <h3 class="text-lg font-black text-slate-900">${escapeHtml(c.title)}</h3>
+              <p class="text-xs text-slate-500 mb-4">${escapeHtml(c.subtitle)}</p>
+              <div class="space-y-2 mb-4">
+                ${c.metrics.map((row) => `
+                  <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl">
+                    <span class="text-slate-500 font-semibold">${escapeHtml(row.k)}</span>
+                    <span class="font-extrabold text-slate-900">${escapeHtml(row.v)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-3">${escapeHtml(c.note)}</p>
+          </div>
+        `).join('');
+      }
+
+      function renderStrengthTab(data) {
+        const sets = data.weeklyFreq >= 5 ? '3〜4セット' : '3セット';
+        const drills = [
+          { name: 'ヒップスラスト（大臀筋）', target: '推進力・坂道', dose: `${sets} × 12回`, tip: 'トップで骨盤を水平に保ち、お尻を強くロック。' },
+          { name: 'ルーマニアンデッドリフト', target: 'ハムストリングス', dose: `${sets} × 10回`, tip: '背筋を伸ばしたまま股関節を折り畳み、引き上げのキレを作る。' },
+          { name: 'ブルガリアンスクワット', target: '片脚支持・バランス', dose: `${sets} × 各8〜10回`, tip: '着地時の膝ブレを防ぎ、接地時間を短縮。' },
+          { name: 'カーフレイズ（片脚）', target: '下腿三頭筋・バネ', dose: `${sets} × 15回`, tip: '反動を使わず、母趾球で地面を素早くプッシュ。' },
+          { name: 'フロント＆サイドプランク', target: '体幹・フォーム維持', dose: '各45〜60秒 × 3回', tip: '終盤の腰落ちを防ぎ、腕振りの力を脚へ伝達。' },
+          { name: 'デッドバグ / バードドッグ', target: '対角連動・回旋制御', dose: `${sets} × 各10回`, tip: '肋骨を締めたまま手足を伸ばし、ランニングエコノミー向上。' }
+        ];
+
+        const container = document.getElementById('strength-list');
+        container.innerHTML = drills.map((d) => `
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(d.name)}</h3>
+              <span class="text-[11px] font-extrabold text-orange-700 bg-orange-100 px-2.5 py-0.5 rounded-full">${escapeHtml(d.target)}</span>
+            </div>
+            <div class="text-xs font-extrabold text-slate-700 mb-1.5">目安：${escapeHtml(d.dose)}</div>
+            <p class="text-xs text-slate-500">${escapeHtml(d.tip)}</p>
+          </div>
+        `).join('');
+      }
+
+      function renderDietTab(data, m) {
+        const advices = [];
+
+        if (m.daysLeft <= 7 && m.daysLeft >= 0) {
+          advices.push({
+            icon: 'fa-flag-checkered',
+            color: 'text-orange-600 bg-orange-50 border-orange-200',
+            title: 'レース直前カーボローディング期',
+            body: `大会まであと${m.daysLeft}日です。練習量を落としつつ、白米・うどん・バナナなど消化の良い糖質を中心に${m.targetCarbG}g前後を目安に確保してください。`
+          });
+        } else {
+          advices.push({
+            icon: 'fa-bowl-rice',
+            color: 'text-amber-700 bg-amber-50 border-amber-200',
+            title: '日々のエネルギー補給（糖質ターゲット）',
+            body: `目標1日糖質は${m.targetCarbG}gです。インターバル走やロング走の2時間前には消化の良い糖質、終了後30分以内に糖質＋タンパク質を補給しましょう。`
+          });
+        }
+
+        advices.push({
+          icon: 'fa-drumstick-bite',
+          color: 'text-slate-700 bg-slate-100 border-slate-200',
+          title: '筋修復のためのタンパク質設計',
+          body: `現在の設定では1日${m.targetProteinG}gが目安です。${data.protein === 'low' ? 'やや不足傾向なので、毎食手のひら1枚分の肉・魚・卵・大豆製品を意識してください。' : '練習後のリカバリードリンクも組み合わせて筋損傷を素早く修復しましょう。'}`
+        });
+
+        advices.push({
+          icon: 'fa-droplet',
+          color: 'text-sky-700 bg-sky-50 border-sky-200',
+          title: '水分・電解質＆睡眠リカバリー',
+          body: `${data.hydration === 'low' ? '水分補給が少なめです。体重の2%以上の脱水でペースが落ちるため、練習前からこまめに電解質を摂りましょう。' : '電解質バランスは良好です。'}睡眠は${data.sleepHours === 'short' ? '5時間未満と短めなので、就寝30分前のスマホ断ちで7時間確保を目指しましょう。' : '成長ホルモンの分泌を活かし、レース前の超回復につなげましょう。'}`
+        });
+
+        const container = document.getElementById('diet-advice-list');
+        container.innerHTML = advices.map((a) => `
+          <div class="p-4 rounded-2xl border ${a.color} flex items-start gap-3.5">
+            <div class="w-9 h-9 rounded-xl bg-white/80 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid ${a.icon}"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm mb-1">${escapeHtml(a.title)}</h3>
+              <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(a.body)}</p>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderScheduleTab(data, m) {
+        const tasks = [
+          { id: 't1', title: 'ウォームアップ＆動的ストレッチ', meta: '10分 / 股関節・足首可動域' },
+          { id: 't2', title: `メイン有酸素（インターバル / バイク ${formatPace(m.paceSecPerKm * 0.90)}/km目安）`, meta: `心拍ゾーン ${m.z5}` },
+          { id: 't3', title: 'ランナー特化・体幹＆臀部筋トレ', meta: '15分 / プランク・ヒップスラスト' },
+          { id: 't4', title: '練習後30分以内の糖質＆タンパク質補給', meta: `目安：蛋白 ${m.targetProteinG}g / 日` },
+          { id: 't5', title: 'クールダウン＆フォームローラー', meta: '10分 / ふくらはぎ・ハムストリングス' }
+        ];
+
+        let savedChecks = {};
+        try {
+          const raw = safeStorageGet(CHECKS_KEY);
+          if (raw) savedChecks = JSON.parse(raw) || {};
+        } catch (e) {
+          savedChecks = {};
+        }
+
+        const listEl = document.getElementById('today-checklist');
+        listEl.innerHTML = tasks.map((t) => {
+          const checked = Boolean(savedChecks[t.id]);
+          return `
+            <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-orange-50/40 transition">
+              <input type="checkbox" class="task-checkbox sr-only" data-task-id="${t.id}" ${checked ? 'checked' : ''}>
+              <div class="w-5 h-5 rounded-md border-2 ${checked ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center shrink-0 mt-0.5 transition">
+                <i class="fa-solid fa-check text-[11px] ${checked ? '' : 'opacity-0'}"></i>
+              </div>
+              <div class="flex-1">
+                <div class="task-title text-sm font-bold text-slate-800">${escapeHtml(t.title)}</div>
+                <div class="task-meta text-xs text-slate-500 mt-0.5">${escapeHtml(t.meta)}</div>
+              </div>
+            </label>
+          `;
+        }).join('');
+
+        function updateChecklistProgress() {
+          const boxes = Array.from(listEl.querySelectorAll('.task-checkbox'));
+          const doneCount = boxes.filter((b) => b.checked).length;
+          const total = boxes.length || 1;
+          document.getElementById('checklist-progress-text').textContent = `${doneCount} / ${total} 完了`;
+          document.getElementById('checklist-progress-bar').style.width = `${Math.round((doneCount / total) * 100)}%`;
+        }
+
+        updateChecklistProgress();
+
+        listEl.querySelectorAll('.task-checkbox').forEach((box) => {
+          box.addEventListener('change', () => {
+            const id = box.getAttribute('data-task-id');
+            savedChecks[id] = box.checked;
+            safeStorageSet(CHECKS_KEY, JSON.stringify(savedChecks));
+            const iconBox = box.nextElementSibling;
+            const checkIcon = iconBox.querySelector('i');
+            if (box.checked) {
+              iconBox.classList.add('bg-orange-500', 'border-orange-500', 'text-white');
+              iconBox.classList.remove('border-slate-300', 'bg-white');
+              checkIcon.classList.remove('opacity-0');
+            } else {
+              iconBox.classList.remove('bg-orange-500', 'border-orange-500', 'text-white');
+              iconBox.classList.add('border-slate-300', 'bg-white');
+              checkIcon.classList.add('opacity-0');
+            }
+            updateChecklistProgress();
+          });
+        });
+
+        const clearBtn = document.getElementById('clear-checks-btn');
+        clearBtn.onclick = () => {
+          savedChecks = {};
+          safeStorageRemove(CHECKS_KEY);
+          listEl.querySelectorAll('.task-checkbox').forEach((box) => {
+            box.checked = false;
+            const iconBox = box.nextElementSibling;
+            iconBox.classList.remove('bg-orange-500', 'border-orange-500', 'text-white');
+            iconBox.classList.add('border-slate-300', 'bg-white');
+            iconBox.querySelector('i').classList.add('opacity-0');
+          });
+          updateChecklistProgress();
+          showToast('チェックを解除しました');
+        };
+
+        // Weekly schedule
+        const baseWeek = [
+          { day: '月', tag: 'バイク/体幹', cls: 'bg-sky-50 border-sky-200 text-sky-900' },
+          { day: '火', tag: 'インターバル', cls: 'bg-orange-50 border-orange-200 text-orange-900' },
+          { day: '水', tag: '休養/ケア', cls: 'bg-slate-50 border-slate-200 text-slate-600' },
+          { day: '木', tag: 'テンポ走', cls: 'bg-amber-50 border-amber-200 text-amber-900' },
+          { day: '金', tag: '筋トレ/体幹', cls: 'bg-slate-100 border-slate-200 text-slate-800' },
+          { day: '土', tag: 'ロング走', cls: 'bg-orange-100/70 border-orange-300 text-orange-950' },
+          { day: '日', tag: '完全休養', cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' }
+        ];
+
+        if (data.weeklyFreq <= 3) {
+          baseWeek[0].tag = '完全休養';
+          baseWeek[4].tag = '休養/ケア';
+        } else if (data.weeklyFreq >= 6) {
+          baseWeek[2].tag = 'バイク有酸素';
+        }
+
+        document.getElementById('weekly-schedule').innerHTML = baseWeek.map((w) => `
+          <div class="p-3 rounded-2xl border ${w.cls} text-center">
+            <div class="text-xs font-black mb-1">${w.day}曜</div>
+            <div class="text-[11px] font-bold">${escapeHtml(w.tag)}</div>
+          </div>
+        `).join('');
+      }
+
+      // Core plan creation handler (used by DOMContentLoaded listener and inline fallback)
+      function handleCreatePlan(event) {
+        if (event && typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        hideGlobalError();
+
+        try {
+          const data = collectFormData();
+          userData = data;
+          safeStorageSet(STORAGE_KEY, JSON.stringify(data));
+          renderDashboard(data);
+          showToast(`${data.name}選手の優勝プランを作成しました！`);
+        } catch (err) {
+          // Even if something unexpected happens, guarantee a fallback dashboard render
+          try {
+            const fallback = {
+              name: 'ゲストランナー',
+              gender: 'male',
+              age: 25,
+              height: 172,
+              weight: 60,
+              rhr: null,
+              raceType: 'full',
+              raceDate: getDefaultRaceDate(),
+              targetTimeHMS: '02:50:00',
+              targetTimeSec: 10200,
+              monthlyKm: 180,
+              weeklyFreq: 4,
+              carb: 'normal',
+              protein: 'medium',
+              hydration: 'normal',
+              sleepHours: 'medium'
+            };
+            userData = fallback;
+            renderDashboard(fallback);
+            showGlobalError('一部の入力値を補正してダッシュボードを表示しました。');
+          } catch (fatalErr) {
+            showGlobalError('プラン生成中にエラーが発生しました。ページを再読み込みしてください。');
+          }
+        }
+      }
+
+      // Expose safe fallback for inline onclick attribute on submit button
+      window.__fitplanFallbackCreate = function (event) {
+        if (isInitialized) return;
+        handleCreatePlan(event);
+      };
+
+      // Web Audio API Interval Timer
+      function initTimer() {
+        const workInput = document.getElementById('tm-work');
+        const restInput = document.getElementById('tm-rest');
+        const setsInput = document.getElementById('tm-sets');
+        const startBtn = document.getElementById('tm-start-btn');
+        const pauseBtn = document.getElementById('tm-pause-btn');
+        const resetBtn = document.getElementById('tm-reset-btn');
+        const box = document.getElementById('timer-display-box');
+        const phaseEl = document.getElementById('timer-phase-label');
+        const clockEl = document.getElementById('timer-clock');
+        const setEl = document.getElementById('timer-set-label');
+
+        let intervalId = null;
+        let phase = 'work'; // 'work' | 'rest' | 'done'
+        let currentSet = 1;
+        let remaining = 60;
+        let audioCtx = null;
+
+        function playBeep(freq, duration) {
+          try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            if (!audioCtx) audioCtx = new AudioContextClass();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.value = 0.12;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+          } catch (e) {
+            // Audio blocked or unsupported
+          }
+        }
+
+        function formatMMSS(sec) {
+          const s = Math.max(0, Math.floor(sec));
+          return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        }
+
+        function updateTimerUI(running) {
+          const totalSets = Math.max(1, toSafeNumber(setsInput.value, 8));
+          clockEl.textContent = formatMMSS(remaining);
+          setEl.textContent = `セット ${Math.min(currentSet, totalSets)} / ${totalSets}`;
+
+          box.classList.remove('timer-idle', 'timer-work', 'timer-rest', 'timer-done');
+          if (phase === 'done') {
+            box.classList.add('timer-done');
+            phaseEl.textContent = 'コンプリート！お疲れ様でした';
+          } else if (!running) {
+            box.classList.add('timer-idle');
+            phaseEl.textContent = phase === 'work' ? '準備完了（疾走/高負荷）' : '一時停止中（レスト）';
+          } else if (phase === 'work') {
+            box.classList.add('timer-work');
+            phaseEl.textContent = '疾走 / 高負荷フェーズ';
+          } else {
+            box.classList.add('timer-rest');
+            phaseEl.textContent = 'レスト / 回復フェーズ';
+          }
+        }
+
+        function stopTimer() {
+          if (intervalId) {
+            clearInterval(intervalId);
+            intervalId = null;
+          }
+          startBtn.classList.remove('hidden');
+          pauseBtn.classList.add('hidden');
+        }
+
+        function resetTimer() {
+          stopTimer();
+          phase = 'work';
+          currentSet = 1;
+          remaining = Math.max(5, toSafeNumber(workInput.value, 60));
+          updateTimerUI(false);
+        }
+
+        startBtn.addEventListener('click', () => {
+          if (intervalId) return;
+          if (phase === 'done') resetTimer();
+          playBeep(880, 0.16);
+          startBtn.classList.add('hidden');
+          pauseBtn.classList.remove('hidden');
+          updateTimerUI(true);
+
+          intervalId = setInterval(() => {
+            remaining -= 1;
+            if (remaining > 0) {
+              if (remaining <= 3) playBeep(660, 0.08);
+              updateTimerUI(true);
+              return;
+            }
+
+            const totalSets = Math.max(1, toSafeNumber(setsInput.value, 8));
+            if (phase === 'work') {
+              if (currentSet >= totalSets) {
+                phase = 'done';
+                remaining = 0;
+                playBeep(1046, 0.45);
+                updateTimerUI(false);
+                stopTimer();
+              } else {
+                phase = 'rest';
+                remaining = Math.max(5, toSafeNumber(restInput.value, 30));
+                playBeep(523, 0.25);
+                updateTimerUI(true);
+              }
+            } else {
+              currentSet += 1;
+              phase = 'work';
+              remaining = Math.max(5, toSafeNumber(workInput.value, 60));
+              playBeep(880, 0.25);
+              updateTimerUI(true);
+            }
+          }, 1000);
+        });
+
+        pauseBtn.addEventListener('click', () => {
+          stopTimer();
+          updateTimerUI(false);
+        });
+
+        resetBtn.addEventListener('click', resetTimer);
+
+        [workInput, restInput, setsInput].forEach((inp) => {
+          inp.addEventListener('change', resetTimer);
+        });
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            workInput.value = btn.getAttribute('data-work') || '60';
+            restInput.value = btn.getAttribute('data-rest') || '30';
+            setsInput.value = btn.getAttribute('data-sets') || '8';
+            resetTimer();
+            showToast('タイマープリセットを適用しました');
+          });
+        });
+
+        resetTimer();
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          isInitialized = true;
+
+          // Default race date
+          const raceDateInput = document.getElementById('race-date');
+          if (raceDateInput && !raceDateInput.value) {
+            raceDateInput.value = getDefaultRaceDate();
+          }
+
+          // Error dismiss
+          document.getElementById('dismiss-error-btn')?.addEventListener('click', hideGlobalError);
+
+          // Step navigation
+          document.getElementById('next-to-2')?.addEventListener('click', () => {
+            const age = Number(document.getElementById('user-age')?.value);
+            const height = Number(document.getElementById('user-height')?.value);
+            const weight = Number(document.getElementById('user-weight')?.value);
+            const errEl = document.getElementById('err-step-1');
+            if (!age || !height || !weight) {
+              if (errEl) {
+                errEl.textContent = '年齢・身長・体重を入力してください。';
+                errEl.classList.remove('hidden');
+              }
+              return;
+            }
+            if (errEl) errEl.classList.add('hidden');
+            setStep(2);
+          });
+
+          document.getElementById('back-to-1')?.addEventListener('click', () => setStep(1));
+          document.getElementById('next-to-3')?.addEventListener('click', () => setStep(3));
+          document.getElementById('back-to-2')?.addEventListener('click', () => setStep(2));
+          document.getElementById('next-to-4')?.addEventListener('click', () => setStep(4));
+          document.getElementById('back-to-3')?.addEventListener('click', () => setStep(3));
+
+          // Explicit form & button bindings
+          const form = document.getElementById('marathon-form');
+          const createBtn = document.getElementById('create-plan-btn');
+          if (form) {
+            form.addEventListener('submit', handleCreatePlan);
+          }
+          if (createBtn) {
+            createBtn.addEventListener('click', (e) => {
+              // Ensure click triggers even if inside a non-standard preview container
+              if (form && typeof form.requestSubmit === 'function') {
+                e.preventDefault();
+                handleCreatePlan(e);
+              } else {
+                handleCreatePlan(e);
+              }
+            });
+          }
+
+          // Re-edit button
+          const backToWizard = () => {
+            document.getElementById('result-view').classList.add('hidden');
+            document.getElementById('wizard-view').classList.remove('hidden');
+            document.getElementById('header-actions').classList.add('hidden');
+            setStep(1);
+          };
+          document.getElementById('edit-profile-btn')?.addEventListener('click', backToWizard);
+          document.getElementById('logo-btn')?.addEventListener('click', () => {
+            if (userData) {
+              document.getElementById('wizard-view').classList.add('hidden');
+              document.getElementById('result-view').classList.remove('hidden');
+              document.getElementById('header-actions').classList.remove('hidden');
+            } else {
+              setStep(1);
+            }
+          });
+
+          // Reset modal
+          const modal = document.getElementById('confirm-modal');
+          document.getElementById('reset-data-btn')?.addEventListener('click', () => {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+          });
+          document.getElementById('modal-cancel')?.addEventListener('click', () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          });
+          document.getElementById('modal-confirm')?.addEventListener('click', () => {
+            safeStorageRemove(STORAGE_KEY);
+            safeStorageRemove(CHECKS_KEY);
+            userData = null;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            backToWizard();
+            showToast('データをリセットしました');
+          });
+
+          // Dashboard tabs
+          document.querySelectorAll('.tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const targetId = btn.getAttribute('data-tab');
+              document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+              btn.classList.add('active');
+              document.querySelectorAll('.tab-panel').forEach((panel) => {
+                panel.classList.toggle('hidden', panel.id !== targetId);
+              });
+            });
+          });
+
+          initTimer();
+
+          // Restore saved plan if available
+          const savedRaw = safeStorageGet(STORAGE_KEY);
+          if (savedRaw) {
+            const parsed = JSON.parse(savedRaw);
+            if (parsed && typeof parsed === 'object') {
+              userData = parsed;
+              renderDashboard(parsed);
+            }
+          }
+        } catch (e) {
+          showGlobalError('初期化中にエラーが発生しましたが、基本機能は利用可能です。');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
